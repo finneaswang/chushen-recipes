@@ -133,7 +133,8 @@ export function detectHeat(text: string): Heat | undefined {
   const fires: [Heat, RegExp][] = [
     ['大火', /大火|旺火|猛火|武火/],
     ['中火', /中火/],
-    ['小火', /小火|文火|微火/],
+    ['中小火', /中小火/],
+    ['小火', /(?<!中)小火|文火|微火/],
   ];
   let best: { heat: Heat; idx: number } | null = null;
   for (const [heat, re] of fires) {
@@ -269,7 +270,9 @@ function parseIngredientItem(item: string, group: IngredientGroup | null): Ingre
   name = name.replace(/[:：\s]+$/g, '').replace(/^[:：\s]+/, '').trim();
   if (!name || /^\d/.test(name)) return null;
   if (!amount) amount = note && NON_NUMERIC_RE.test(note) ? note : '适量';
-  return { id: uid('i'), name, amount, unit, group: group ?? classify(name) };
+  const ing: Ingredient = { id: uid('i'), name, amount, unit, group: group ?? classify(name) };
+  if (/可选|可不放|可省略|选用/.test(note + item)) ing.optional = true;
+  return ing;
 }
 
 function parseIngredientLine(line: string, group: IngredientGroup | null): Ingredient[] {
@@ -390,55 +393,106 @@ const UNQUANTIFIED: [RegExp, string, IngredientGroup][] = [
   [/底油|热油|倒油|少许油|起锅烧油|油温|油热/, '食用油', '调料'],
 ];
 
-function extractProseIngredients(body: string, title: string): Ingredient[] {
+const STAGE_PREFIX_RE = /^[\u4e00-\u9fa5]{1,6}(阶段|部分|环节|准备)[:：]\s*/;
+const OPTIONAL_PREFIX_RE = /^(?:习惯|喜欢|爱吃|爱|如果|要是|想要|追求)[^，,。]{0,8}的话/;
+const OPTIONAL_CLAUSE_RE = /也可以不放|可以不放|可不放|也可以不加|可以不加|可不加|可省略|可选|不放也行|不加也行|可放可不放/;
+
+/** 判断句子中某个位置提到的食材是否「可选」 */
+function optionalAt(sentence: string, idx: number): boolean {
+  if (OPTIONAL_PREFIX_RE.test(sentence)) return true;
+  let pos = 0;
+  const clauses = sentence.split(/(?<=[，,；;])/);
+  for (let i = 0; i < clauses.length; i++) {
+    const end = pos + clauses[i].length;
+    if (idx < end) return OPTIONAL_CLAUSE_RE.test(clauses[i]) || OPTIONAL_CLAUSE_RE.test(clauses[i + 1] ?? '');
+    pos = end;
+  }
+  return false;
+}
+
+/** 同一食材在不同用途里各出现一次时（如料汁和淀粉水各要一份清水），用来区分 */
+function purposeOf(sentence: string): string | null {
+  if (/淀粉水|勾芡|芡汁|淀粉/.test(sentence)) return '淀粉水';
+  if (/料汁|调汁|酱汁|碗汁/.test(sentence)) return '调料汁';
+  if (/腌/.test(sentence)) return '腌制';
+  return null;
+}
+
+function extractProseIngredients(paragraphs: string[], title: string): Ingredient[] {
   const out: Ingredient[] = [];
-  const add = (name: string, amount: string, unit: string, group?: IngredientGroup) => {
+  const purposes = new Map<string, string | null>();
+
+  const add = (name: string, amount: string, unit: string, sentence: string, idx: number, group?: IngredientGroup) => {
     if (!name || name.length > 6 || NOT_FOOD.test(name)) return;
-    const dup = out.find((i) => i.name === name || (i.name.length > 1 && name.includes(i.name)) || (name.length > 1 && i.name.includes(name)));
+    const optional = optionalAt(sentence, idx);
+    const purpose = purposeOf(sentence);
+    const dup = out.find((i) => {
+      const base = i.name.replace(/（.*）$/, '');
+      return base === name || (base.length > 1 && name.includes(base)) || (name.length > 1 && base.includes(name));
+    });
     if (dup) {
+      const dupPurpose = purposes.get(dup.id) ?? null;
+      const numeric = /^\d/.test(dup.amount) && /^\d/.test(amount);
+      // 非数字用量（如「小半碗」）无法相加：用途不同就拆成两项
+      if (!numeric && purpose && dupPurpose && purpose !== dupPurpose) {
+        if (!dup.name.endsWith('）')) dup.name = `${dup.name}（${dupPurpose}）`;
+        const ing: Ingredient = { id: uid('i'), name: `${name}（${purpose}）`, amount, unit, group: dup.group };
+        if (optional) ing.optional = true;
+        out.push(ing);
+        purposes.set(ing.id, purpose);
+        return;
+      }
       // 同一食材既说了「一块」又说了「250克」，以重量/容量为准
       if (/^(克|千克|公斤|斤|毫升)$/.test(unit) && !/^(克|千克|公斤|斤|毫升)$/.test(dup.unit)) {
         dup.amount = amount;
         dup.unit = unit;
         return;
       }
-      if (dup.unit === unit && /^\d/.test(dup.amount) && /^\d/.test(amount)) dup.amount = String(Number(dup.amount) + Number(amount));
+      if (dup.unit === unit && numeric) dup.amount = String(Number(dup.amount) + Number(amount));
+      // 任何一处是必需的，就不算可选
+      if (!optional) delete dup.optional;
       return;
     }
     const inTitle = name.length >= 2 && title.includes(name) && !/^(清水|食用油)$/.test(name);
-    out.push({ id: uid('i'), name, amount, unit, group: inTitle ? '主料' : group ?? classify(name) });
+    const ing: Ingredient = { id: uid('i'), name, amount, unit, group: inTitle ? '主料' : group ?? classify(name) };
+    if (optional && !inTitle) ing.optional = true;
+    out.push(ing);
+    purposes.set(ing.id, purpose);
   };
 
-  for (const m of body.matchAll(QTY_RE)) {
-    const amount = qtyToAmount(m[1]);
-    const unit = m[2] === 'g' ? '克' : m[2] === 'ml' ? '毫升' : m[2];
-    let name = FOLLOW_BAD.test(m[3]) ? '' : cleanProseName(m[3]);
-    if (!name) {
-      // 「取蒜苔约200克」：食材名在数量前面
-      let before = body.slice(Math.max(0, (m.index ?? 0) - 12), m.index);
-      for (let i = 0; i < 3; i++) before = before.replace(/(约|大约|大概|左右)$/, '').replace(QTY_TAIL_RE, '');
-      const run = before.match(/([\u4e00-\u9fa5]{1,8})$/);
-      name = run ? cleanProseName(run[1].split(/取|准备|备好|用/).pop() ?? '') : '';
+  const sentences = paragraphs.flatMap((p) => splitSentences(p.replace(STAGE_PREFIX_RE, '')));
+  for (const sentence of sentences) {
+    for (const m of sentence.matchAll(QTY_RE)) {
+      const at = m.index ?? 0;
+      const amount = qtyToAmount(m[1]);
+      const unit = m[2] === 'g' ? '克' : m[2] === 'ml' ? '毫升' : m[2];
+      let name = FOLLOW_BAD.test(m[3]) ? '' : cleanProseName(m[3]);
+      if (!name) {
+        // 「取蒜苔约200克」：食材名在数量前面
+        let before = sentence.slice(Math.max(0, at - 12), at);
+        for (let i = 0; i < 3; i++) before = before.replace(/(约|大约|大概|左右)$/, '').replace(QTY_TAIL_RE, '');
+        const run = before.match(/([\u4e00-\u9fa5]{1,8})$/);
+        name = run ? cleanProseName(run[1].split(/取|准备|备好|用/).pop() ?? '') : '';
+      }
+      if (amount === '小半' || amount === '大半') add(name, `${amount}${unit}`, '', sentence, at);
+      else add(name, amount, unit, sentence, at);
     }
-    if (amount === '小半' || amount === '大半') add(name, `${amount}${unit}`, '');
-    else add(name, amount, unit);
   }
-
   for (const [re, name, group] of UNQUANTIFIED) {
-    if (re.test(body)) add(name, '适量', '', group);
+    const sentence = sentences.find((x) => re.test(x));
+    if (sentence) add(name, '适量', '', sentence, sentence.search(re), group);
   }
   if (/拌饭|盖饭|盖浇饭|炒饭|焖饭|饭团/.test(title) && !out.some((i) => /饭/.test(i.name))) {
-    add('米饭', '适量', '', '主料');
+    add('米饭', '适量', '', '', 0, '主料');
   }
   const order: Record<IngredientGroup, number> = { 主料: 0, 辅料: 1, 调料: 2 };
-  return out.sort((a, b) => order[a.group] - order[b.group]);
+  return out.sort((a, b) => order[a.group] - order[b.group] || Number(!!a.optional) - Number(!!b.optional));
 }
 
 const FLUFF_RE = /关注|点赞|收藏|评论区|艾特|@|交作业|带话题|跟我一起|做起来吧|大家好|宝子|姐妹们|家人们|今天(给大家)?(分享|教|做)|近日|本人|本研究|研究在|欢迎|记得|下期|成品图|一键三连/;
 const ACTION_RE = /切|炒|煮|蒸|煎|炸|焯|腌|拌匀|翻拌|调制|调.{0,2}汁|搅|加入|下入|放入|倒入|淋入|准备|(?:^|[，。；])取|锅|火|勾芡|盛出|出锅|装盘/;
 const TIP_RE = /不要|别|千万|一定要|注意|容易|比较好|才能|才会|否则|关键|秘诀|窍门/;
 const STRONG_ACTION_RE = /下入|加入|放入|倒入|淋入|切成|切末|切段|切片|翻炒|炒至|煮|蒸|腌/;
-const STAGE_PREFIX_RE = /^[\u4e00-\u9fa5]{1,6}(阶段|部分|环节|准备)[:：]\s*/;
 
 function splitSentences(p: string): string[] {
   return p
@@ -468,7 +522,11 @@ function parseProse(paragraphs: string[]): { steps: Step[]; tips: string[] } {
       if (last !== undefined && (last.length + sent.length <= 60 || sent.length < 15)) chunks[chunks.length - 1] = last + sent;
       else chunks.push(sent);
     }
-    chunks.forEach((c) => steps.push(parseStepText(c.replace(/；$/, '。'))));
+    chunks.forEach((c) => {
+      const st = parseStepText(c.replace(/；$/, '。'));
+      if (OPTIONAL_PREFIX_RE.test(st.text)) st.optional = true;
+      steps.push(st);
+    });
   }
   // 口语稿常只在开头说一次火候，后续炒制步骤沿用上一个火候
   let lastHeat: Heat | undefined;
@@ -587,7 +645,7 @@ export function parseRecipeText(input: string, extraUrl = ''): ParseReport {
     const prose = parseProse(paragraphs);
     steps.push(...prose.steps);
     tips.push(...prose.tips);
-    if (ingredients.length === 0) ingredients.push(...extractProseIngredients(paragraphs.join('\n'), title));
+    if (ingredients.length === 0) ingredients.push(...extractProseIngredients(paragraphs, title));
   }
 
   const sMatch = text.match(/([0-9]+|[一二两三四五六七八九十])\s*(?:人份|人量|人吃)/);

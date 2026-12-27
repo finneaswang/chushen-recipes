@@ -85,7 +85,7 @@ export function InstallHint() {
             </>
           )}
         </div>
-        <button className="btn-icon -mr-1 -mt-1 h-8 w-8" onClick={dismiss} aria-label="不再提示">
+        <button className="btn-icon -mr-2 -mt-2" onClick={dismiss} aria-label="不再提示">
           <X className="h-4 w-4" />
         </button>
       </div>

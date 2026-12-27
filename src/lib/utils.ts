@@ -143,6 +143,7 @@ export const CATEGORY_STYLE: Record<Category, { gradient: string; badge: string;
 export const HEAT_STYLE: Record<Heat, string> = {
   大火: 'bg-[#FCE2DA] text-[#B8341A] border-[#F3B9A8]',
   中火: 'bg-[#FDEBD8] text-[#B45F1A] border-[#F2C9A0]',
+  中小火: 'bg-[#FEF0DC] text-[#A86A16] border-[#F0D2A4]',
   小火: 'bg-[#FFF4D6] text-[#9A7414] border-[#EED9A0]',
   腌制: 'bg-[#EFE7F5] text-[#7A5594] border-[#D9C8E6]',
   备菜: 'bg-sage-light text-sage-dark border-[#C9D9C6]',
@@ -151,6 +152,7 @@ export const HEAT_STYLE: Record<Heat, string> = {
 export const HEAT_ICON: Record<Heat, string> = {
   大火: '🔥🔥🔥',
   中火: '🔥🔥',
+  中小火: '🔥½',
   小火: '🔥',
   腌制: '🧂',
   备菜: '🔪',

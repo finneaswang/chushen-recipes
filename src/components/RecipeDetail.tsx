@@ -191,8 +191,9 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
                         {String(idx + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1">
-                        {(s.heat || s.timestamp) && (
+                        {(s.heat || s.timestamp || s.optional) && (
                           <div className="mb-2 flex flex-wrap items-center gap-2">
+                            {s.optional && <span className="chip border border-line bg-white text-charcoal-muted">可选</span>}
                             {s.heat && <HeatTag heat={s.heat} />}
                             {s.timestamp &&
                               (tsUrl ? (
@@ -200,7 +201,7 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
                                   href={tsUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="rounded-full bg-charcoal px-2 py-0.5 font-mono text-xs font-semibold text-white hover:bg-terracotta"
+                                  className="inline-flex min-h-9 items-center rounded-full bg-charcoal px-3 font-mono text-sm font-semibold text-white hover:bg-terracotta"
                                   title="在原视频中查看这一步"
                                 >
                                   ▶ {s.timestamp}
@@ -241,6 +242,15 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
           onBack();
         }}
       />
+
+      {recipe.steps.length > 0 && !cooking && (
+        <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 backdrop-blur lg:hidden">
+          <button className="btn-primary mb-3 h-16 w-full rounded-2xl text-lg" onClick={() => setCooking(true)}>
+            <Play className="h-5 w-5" fill="currentColor" />
+            开始做菜 · 一步一屏大字模式
+          </button>
+        </div>
+      )}
 
       {cooking && <CookMode recipe={recipe} ratio={ratio} servings={servings} onExit={() => setCooking(false)} />}
     </div>

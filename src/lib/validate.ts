@@ -11,7 +11,9 @@ function sanitizeIngredient(v: unknown): Ingredient | null {
   const name = str(v.name).trim();
   if (!name) return null;
   const group = INGREDIENT_GROUPS.includes(v.group as never) ? (v.group as Ingredient['group']) : '主料';
-  return { id: str(v.id) || uid('i'), name: name.slice(0, 40), amount: str(v.amount).slice(0, 20), unit: str(v.unit).slice(0, 10), group };
+  const ing: Ingredient = { id: str(v.id) || uid('i'), name: name.slice(0, 40), amount: str(v.amount).slice(0, 20), unit: str(v.unit).slice(0, 10), group };
+  if (v.optional === true) ing.optional = true;
+  return ing;
 }
 
 function sanitizeStep(v: unknown): Step | null {
@@ -24,6 +26,7 @@ function sanitizeStep(v: unknown): Step | null {
   if (d > 0) step.duration = Math.round(Math.min(d, 24 * 3600));
   const ts = str(v.timestamp).trim();
   if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(ts)) step.timestamp = ts;
+  if (v.optional === true) step.optional = true;
   return step;
 }
 

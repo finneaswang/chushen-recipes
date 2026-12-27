@@ -40,14 +40,15 @@ export function IngredientChecklist({ recipe, ratio, large }: { recipe: Recipe; 
                       onClick={() => toggleCheck(recipe.id, i.id)}
                       className={cn(
                         'flex w-full items-center gap-3 text-left transition-colors',
-                        large ? 'px-4 py-3.5' : 'px-3.5 py-2.5',
+                        large ? 'min-h-16 px-4 py-3.5' : 'min-h-14 px-4 py-3',
                         on ? 'bg-sage-light/70' : 'hover:bg-cream',
                       )}
                       aria-pressed={on}
                     >
-                      <Checkbox checked={on} large={large} />
+                      <Checkbox checked={on} large />
                       <span className={cn('flex-1 font-medium transition-colors', large ? 'text-lg' : 'text-[15px]', on ? 'text-sage-dark line-through decoration-sage/70 decoration-2' : 'text-charcoal')}>
                         {i.name}
+                        {i.optional && <span className="ml-1.5 rounded bg-cream px-1.5 py-0.5 align-middle text-xs font-normal text-charcoal-muted no-underline">可选</span>}
                       </span>
                       <span className={cn('shrink-0 tabular-nums', large ? 'text-lg' : 'text-sm', on ? 'text-sage-dark/70 line-through' : 'font-semibold text-terracotta-dark')}>
                         {displayAmount(i, ratio)}
@@ -67,27 +68,27 @@ export function IngredientChecklist({ recipe, ratio, large }: { recipe: Recipe; 
 export function ServingsStepper({ value, onChange, base }: { value: number; onChange: (n: number) => void; base: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="inline-flex items-center rounded-full border border-line bg-white p-0.5 shadow-sm">
+      <div className="inline-flex items-center rounded-full border border-line bg-white p-1 shadow-sm">
         <button
           onClick={() => onChange(Math.max(1, value - 1))}
           disabled={value <= 1}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-lg font-bold text-charcoal-soft hover:bg-cream disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-2xl font-bold text-charcoal-soft hover:bg-cream disabled:opacity-30"
           aria-label="减少份数"
         >
           −
         </button>
-        <span className="min-w-[4.5rem] text-center text-sm font-bold tabular-nums">{value} 人份</span>
+        <span className="min-w-[4.5rem] text-center text-base font-bold tabular-nums">{value} 人份</span>
         <button
           onClick={() => onChange(Math.min(20, value + 1))}
           disabled={value >= 20}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-lg font-bold text-charcoal-soft hover:bg-cream disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-2xl font-bold text-charcoal-soft hover:bg-cream disabled:opacity-30"
           aria-label="增加份数"
         >
           +
         </button>
       </div>
       {value !== base && (
-        <button onClick={() => onChange(base)} className="text-xs font-semibold text-terracotta hover:underline">
+        <button onClick={() => onChange(base)} className="min-h-11 px-1 text-sm font-semibold text-terracotta hover:underline">
           还原 {base} 人份
         </button>
       )}

@@ -27,7 +27,7 @@ export function StepTimer({
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
         <button
           onClick={() => toggle(timerKey, duration, label)}
-          className="relative h-36 w-36 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-terracotta/30 sm:h-40 sm:w-40"
+          className="relative h-44 w-44 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-terracotta/30 sm:h-40 sm:w-40"
           aria-label={running ? '暂停计时' : '开始计时'}
         >
           <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
@@ -60,12 +60,12 @@ export function StepTimer({
           </span>
         </button>
         <div className="flex gap-2">
-          <button className="btn-primary px-5 py-3 text-base" onClick={() => toggle(timerKey, duration, label)}>
+          <button className="btn-primary h-16 px-7 text-lg" onClick={() => toggle(timerKey, duration, label)}>
             {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
             {running ? '暂停' : done ? '再计一次' : t ? '继续' : '开始计时'}
           </button>
           {t && (
-            <button className="btn-secondary px-4 py-3 text-base" onClick={() => reset(timerKey)}>
+            <button className="btn-secondary h-16 px-6 text-lg" onClick={() => reset(timerKey)}>
               <RotateCcw className="h-5 w-5" />
               重置
             </button>
@@ -78,29 +78,29 @@ export function StepTimer({
   return (
     <div
       className={cn(
-        'inline-flex items-center overflow-hidden rounded-full border text-xs font-semibold transition-colors',
+        'inline-flex h-12 items-center overflow-hidden rounded-full border-2 text-base font-semibold transition-colors',
         done ? 'border-sage bg-sage-light text-sage-dark' : running ? 'border-terracotta bg-terracotta text-white' : t ? 'border-terracotta/40 bg-terracotta-light text-terracotta-dark' : 'border-line bg-white text-charcoal-soft hover:border-terracotta/40 hover:text-terracotta',
       )}
     >
       <button
         onClick={() => toggle(timerKey, duration, label)}
-        className="relative inline-flex items-center gap-1.5 py-1 pl-2.5 pr-2.5"
+        className="relative inline-flex h-full items-center gap-2 pl-4 pr-4"
         title={running ? '暂停' : '开始计时'}
       >
         {running && (
           <span className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${progress * 100}%` }} aria-hidden />
         )}
-        {done ? <BellRing className="h-3.5 w-3.5 animate-wobble" /> : running ? <Pause className="h-3.5 w-3.5" /> : t ? <Play className="h-3.5 w-3.5" /> : <Timer className="h-3.5 w-3.5" />}
-        <span className="relative tabular-nums">{done ? '时间到！' : t ? formatClock(remaining) : formatDuration(duration)}</span>
+        {done ? <BellRing className="h-5 w-5 animate-wobble" /> : running ? <Pause className="h-5 w-5" /> : t ? <Play className="h-5 w-5" /> : <Timer className="h-5 w-5" />}
+        <span className="relative tabular-nums">{done ? '时间到！' : t ? formatClock(remaining) : `计时 ${formatDuration(duration)}`}</span>
       </button>
       {t && (
         <button
           onClick={() => reset(timerKey)}
-          className={cn('border-l py-1 pl-1.5 pr-2', running ? 'border-white/30' : 'border-terracotta/20')}
+          className={cn('flex h-full w-12 items-center justify-center border-l-2', running ? 'border-white/30' : 'border-terracotta/20')}
           title="重置"
           aria-label="重置计时"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
+          <RotateCcw className="h-5 w-5" />
         </button>
       )}
     </div>
@@ -120,21 +120,21 @@ export function TimerDock({ onOpen }: { onOpen: (recipeId: string) => void }) {
           <div
             key={t.key}
             className={cn(
-              'flex animate-slide-up items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-sm shadow-lift',
+              'flex animate-slide-up items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-base shadow-lift',
               t.done ? 'bg-sage text-white' : 'bg-charcoal text-white',
             )}
           >
-            <button className="flex min-w-0 items-center gap-2" onClick={() => onOpen(recipeId)} title="查看菜谱">
+            <button className="flex min-h-11 min-w-0 items-center gap-2" onClick={() => onOpen(recipeId)} title="查看菜谱">
               {t.done ? <BellRing className="h-4 w-4 animate-wobble" /> : <Timer className="h-4 w-4" />}
               <span className="max-w-[9rem] truncate sm:max-w-[14rem]">{t.label}</span>
               <span className="font-mono font-bold tabular-nums">{t.done ? '时间到' : formatClock(remainingOf(t))}</span>
             </button>
             {!t.done && (
-              <button className="btn-icon h-7 w-7 text-white hover:bg-white/15 hover:text-white" onClick={() => toggle(t.key, t.total, t.label)} aria-label={running ? '暂停' : '继续'}>
-                {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              <button className="btn-icon h-11 w-11 text-white hover:bg-white/15 hover:text-white" onClick={() => toggle(t.key, t.total, t.label)} aria-label={running ? '暂停' : '继续'}>
+                {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
               </button>
             )}
-            <button className="btn-icon h-7 w-7 text-white hover:bg-white/15 hover:text-white" onClick={() => reset(t.key)} aria-label="关闭计时">
+            <button className="btn-icon h-11 w-11 text-white hover:bg-white/15 hover:text-white" onClick={() => reset(t.key)} aria-label="关闭计时">
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
           </div>

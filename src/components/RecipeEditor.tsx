@@ -416,14 +416,14 @@ export function RecipeEditor({
                         aria-label={`第 ${idx + 1} 步内容`}
                       />
                       <div className="flex flex-col">
-                        <button className="btn-icon h-7 w-7" onClick={() => moveStep(idx, -1)} disabled={idx === 0} aria-label="上移">
+                        <button className="btn-icon h-10 w-10" onClick={() => moveStep(idx, -1)} disabled={idx === 0} aria-label="上移">
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
-                        <button className="btn-icon h-7 w-7" onClick={() => moveStep(idx, 1)} disabled={idx === draft.steps.length - 1} aria-label="下移">
+                        <button className="btn-icon h-10 w-10" onClick={() => moveStep(idx, 1)} disabled={idx === draft.steps.length - 1} aria-label="下移">
                           <ArrowDown className="h-3.5 w-3.5" />
                         </button>
                         <button
-                          className="btn-icon h-7 w-7 hover:bg-terracotta-light hover:text-terracotta"
+                          className="btn-icon h-10 w-10 hover:bg-terracotta-light hover:text-terracotta"
                           onClick={() => patch({ steps: draft.steps.filter((x) => x.id !== s.id) })}
                           aria-label="删除步骤"
                         >

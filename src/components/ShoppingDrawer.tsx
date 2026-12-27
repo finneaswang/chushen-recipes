@@ -28,12 +28,12 @@ export function ShoppingDrawer({ open, onClose, onOpenRecipe }: { open: boolean;
     const on = shopping.checked.includes(i.key);
     return (
       <li key={i.key}>
-        <button onClick={() => store.toggleShoppingItem(i.key)} className={cn('flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors', on ? 'bg-sage-light/60' : 'hover:bg-cream')}>
-          <span className="mt-0.5">
-            <Checkbox checked={on} />
-          </span>
+        <button onClick={() => store.toggleShoppingItem(i.key)} className={cn('flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors', on ? 'bg-sage-light/60' : 'hover:bg-cream')}>
+          <Checkbox checked={on} large />
           <span className="min-w-0 flex-1">
-            <span className={cn('block text-[15px] font-medium', on ? 'text-sage-dark line-through decoration-2' : 'text-charcoal')}>{i.name}</span>
+            <span className={cn('block text-[15px] font-medium', on ? 'text-sage-dark line-through decoration-2' : 'text-charcoal')}>{i.name}
+              {i.optional && <span className="ml-1.5 text-xs font-normal text-charcoal-muted no-underline">（可选）</span>}
+            </span>
             {i.sources.length > 1 && <span className="block truncate text-[11px] text-charcoal-muted">{i.sources.join(' · ')}</span>}
           </span>
           <span className={cn('shrink-0 text-sm tabular-nums', on ? 'text-sage-dark/70 line-through' : 'font-semibold text-terracotta-dark')}>{i.display}</span>
@@ -80,14 +80,14 @@ export function ShoppingDrawer({ open, onClose, onOpenRecipe }: { open: boolean;
             ) : (
               <div className="flex flex-wrap gap-2">
                 {selected.map(({ ref, recipe }) => (
-                  <span key={ref.id} className="inline-flex items-center gap-1 rounded-full border border-line bg-white py-1 pl-2.5 pr-1 text-sm">
-                    <button className="inline-flex items-center gap-1 hover:text-terracotta" onClick={() => onOpenRecipe(ref.id)}>
+                  <span key={ref.id} className="inline-flex items-center gap-1 rounded-full border border-line bg-white py-0.5 pl-3 pr-0.5 text-base">
+                    <button className="inline-flex min-h-10 items-center gap-1 hover:text-terracotta" onClick={() => onOpenRecipe(ref.id)}>
                       <span>{recipe!.emoji}</span>
                       <span className="font-medium">{recipe!.title}</span>
                       <span className="text-xs text-charcoal-muted">{ref.servings}人份</span>
                     </button>
                     <button
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-charcoal-muted hover:bg-terracotta-light hover:text-terracotta"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-charcoal-muted hover:bg-terracotta-light hover:text-terracotta"
                       onClick={() => store.removeFromShopping(ref.id)}
                       aria-label={`移除 ${recipe!.title}`}
                     >
@@ -138,12 +138,12 @@ export function ShoppingDrawer({ open, onClose, onOpenRecipe }: { open: boolean;
                   </h3>
                   <ul className="divide-y divide-dashed divide-line overflow-hidden rounded-2xl border border-line bg-white">
                     {shopping.custom.map((c) => (
-                      <li key={c.id} className={cn('flex items-center gap-3 px-4 py-2.5', c.checked && 'bg-sage-light/60')}>
-                        <button onClick={() => store.toggleCustomItem(c.id)} className="flex flex-1 items-center gap-3 text-left">
-                          <Checkbox checked={c.checked} />
+                      <li key={c.id} className={cn('flex min-h-14 items-center gap-3 py-1 pl-4 pr-1', c.checked && 'bg-sage-light/60')}>
+                        <button onClick={() => store.toggleCustomItem(c.id)} className="flex min-h-12 flex-1 items-center gap-3 text-left">
+                          <Checkbox checked={c.checked} large />
                           <span className={cn('text-[15px] font-medium', c.checked ? 'text-sage-dark line-through decoration-2' : 'text-charcoal')}>{c.text}</span>
                         </button>
-                        <button className="text-charcoal-muted hover:text-terracotta" onClick={() => store.removeCustomItem(c.id)} aria-label="删除">
+                        <button className="btn-icon hover:text-terracotta" onClick={() => store.removeCustomItem(c.id)} aria-label="删除">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </li>

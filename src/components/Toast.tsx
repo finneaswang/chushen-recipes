@@ -44,7 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.kind === 'info' && <Info className="h-4 w-4 shrink-0 text-[#F6CF7D]" />}
             {t.kind === 'alarm' && <AlarmClock className="h-4 w-4 shrink-0 animate-wobble" />}
             <span>{t.message}</span>
-            <button onClick={() => dismiss(t.id)} className="-mr-1 ml-1 rounded-full p-0.5 opacity-70 hover:opacity-100" aria-label="关闭提示">
+            <button onClick={() => dismiss(t.id)} className="-my-1 -mr-2 ml-1 flex h-9 w-9 items-center justify-center rounded-full opacity-70 hover:opacity-100" aria-label="关闭提示">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>

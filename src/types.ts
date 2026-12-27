@@ -7,7 +7,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export const INGREDIENT_GROUPS = ['主料', '辅料', '调料'] as const;
 export type IngredientGroup = (typeof INGREDIENT_GROUPS)[number];
 
-export const HEATS = ['大火', '中火', '小火', '腌制', '备菜'] as const;
+export const HEATS = ['大火', '中火', '中小火', '小火', '腌制', '备菜'] as const;
 export type Heat = (typeof HEATS)[number];
 
 export interface Ingredient {
@@ -17,6 +17,8 @@ export interface Ingredient {
   amount: string;
   unit: string;
   group: IngredientGroup;
+  /** 可选食材（原文写了「也可以不放」「喜欢的话」等） */
+  optional?: boolean;
 }
 
 export interface Step {
@@ -27,6 +29,8 @@ export interface Step {
   duration?: number;
   /** 原视频时间戳，如 "01:25" */
   timestamp?: string;
+  /** 可选步骤（如「习惯勾芡的话……」） */
+  optional?: boolean;
 }
 
 export interface Recipe {

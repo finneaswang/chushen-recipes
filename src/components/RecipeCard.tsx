@@ -41,7 +41,7 @@ export function RecipeCard({
             toast(fav ? '已取消收藏' : `已收藏「${recipe.title}」`);
           }}
           className={cn(
-            'absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur transition-all hover:scale-110',
+            'absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full backdrop-blur transition-all hover:scale-110',
             fav ? 'bg-white text-[#E9A23B]' : 'bg-white/70 text-charcoal-soft hover:bg-white',
           )}
           aria-label={fav ? '取消收藏' : '收藏'}
@@ -98,7 +98,7 @@ export function RecipeCard({
         </div>
 
         <div className="mt-auto flex items-center gap-2 pt-4">
-          <button onClick={onOpen} className="btn-secondary flex-1 py-1.5">
+          <button onClick={onOpen} className="btn-secondary h-12 flex-1">
             查看做法
           </button>
           <button
@@ -111,7 +111,7 @@ export function RecipeCard({
                 toast(`已加入买菜清单：${recipe.title}`);
               }
             }}
-            className={cn('btn py-1.5', inCart ? 'bg-sage text-white hover:bg-sage-dark' : 'bg-terracotta-light text-terracotta-dark hover:bg-terracotta hover:text-white')}
+            className={cn('btn h-12', inCart ? 'bg-sage text-white hover:bg-sage-dark' : 'bg-terracotta-light text-terracotta-dark hover:bg-terracotta hover:text-white')}
             title={inCart ? '已在买菜清单（点击移除）' : '加入买菜清单'}
           >
             {inCart ? <Check className="h-4 w-4" /> : <ShoppingBasket className="h-4 w-4" />}

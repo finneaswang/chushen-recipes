@@ -64,7 +64,7 @@ export default function App() {
             </span>
           </button>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <button className="btn-primary px-3 sm:px-4" onClick={openCreate}>
+            <button className="btn-primary px-3 sm:px-4" onClick={openCreate} aria-label="快速录入">
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">快速录入</span>
             </button>

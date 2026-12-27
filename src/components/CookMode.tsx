@@ -102,17 +102,17 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
         </div>
         <button
           onClick={() => setDrawer((d) => !d)}
-          className={cn('btn border py-2', drawer ? 'border-sage bg-sage text-white' : 'border-line bg-white text-charcoal')}
+          className={cn('btn h-12 border px-4 text-base', drawer ? 'border-sage bg-sage text-white' : 'border-line bg-white text-charcoal')}
           aria-expanded={drawer}
         >
-          <ListChecks className="h-4 w-4" />
-          <span className="hidden sm:inline">食材</span>
+          <ListChecks className="h-5 w-5" />
+          <span>食材</span>
           <span className="text-xs tabular-nums opacity-80">
             {checkedCount}/{recipe.ingredients.length}
           </span>
         </button>
-        <button onClick={onExit} className="btn-secondary py-2" aria-label="退出做菜模式">
-          <X className="h-4 w-4" />
+        <button onClick={onExit} className="btn-secondary h-12 px-4 text-base" aria-label="退出做菜模式">
+          <X className="h-5 w-5" />
           <span className="hidden sm:inline">退出</span>
           <kbd className="hidden rounded bg-cream px-1 text-[10px] text-charcoal-muted md:inline">Esc</kbd>
         </button>
@@ -132,7 +132,7 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
             if (touchX.current === null) return;
             const dx = e.changedTouches[0].clientX - touchX.current;
             touchX.current = null;
-            if (Math.abs(dx) > 60) (dx < 0 ? next : prev)();
+            if (Math.abs(dx) > 50) (dx < 0 ? next : prev)();
           }}
         >
           {finished ? (
@@ -141,10 +141,10 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
               <h2 className="mt-4 font-serif text-4xl font-black">大功告成！</h2>
               <p className="mt-3 text-lg text-charcoal-soft">「{recipe.title}」做好啦，趁热开吃。别忘了在笔记里记下这次的心得～</p>
               <div className="mt-8 flex justify-center gap-3">
-                <button className="btn-secondary px-5 py-3 text-base" onClick={() => { setFinished(false); setIndex(0); }}>
+                <button className="btn-secondary h-16 px-6 text-lg" onClick={() => { setFinished(false); setIndex(0); }}>
                   从头再看
                 </button>
-                <button className="btn-primary px-5 py-3 text-base" onClick={onExit}>
+                <button className="btn-primary h-16 px-6 text-lg" onClick={onExit}>
                   返回菜谱
                 </button>
               </div>
@@ -155,12 +155,13 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
                 <span className="font-serif text-7xl font-black leading-none text-terracotta sm:text-8xl">{String(index + 1).padStart(2, '0')}</span>
                 <span className="text-lg font-semibold text-charcoal-muted">/ {String(total).padStart(2, '0')}</span>
               </div>
-              {(step.heat || step.timestamp) && (
+              {(step.heat || step.timestamp || step.optional) && (
                 <div className="mt-5 flex flex-wrap items-center gap-2">
+                  {step.optional && <span className="rounded-full border border-line bg-white px-3 py-1 text-base font-semibold text-charcoal-muted">可选步骤</span>}
                   {step.heat && <HeatTag heat={step.heat} large />}
                   {step.timestamp &&
                     (tsUrl ? (
-                      <a href={tsUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-charcoal px-3 py-1 font-mono text-base font-semibold text-white hover:bg-terracotta">
+                      <a href={tsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-charcoal px-4 font-mono text-base font-semibold text-white hover:bg-terracotta">
                         ▶ {step.timestamp}
                       </a>
                     ) : (
@@ -193,8 +194,8 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
             <aside className="absolute inset-x-0 bottom-0 z-20 max-h-[75%] animate-slide-up overflow-y-auto rounded-t-3xl border-t border-line bg-white p-5 shadow-lift lg:static lg:inset-auto lg:max-h-none lg:w-[380px] lg:animate-slide-left lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="font-serif text-xl font-bold">食材清单 · {servings} 人份</h3>
-                <button className="btn-icon" onClick={() => setDrawer(false)} aria-label="收起食材">
-                  <X className="h-5 w-5" />
+                <button className="btn-icon h-12 w-12" onClick={() => setDrawer(false)} aria-label="收起食材">
+                  <X className="h-6 w-6" />
                 </button>
               </div>
               <IngredientChecklist recipe={recipe} ratio={ratio} large />
@@ -205,7 +206,7 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
 
       {/* 底部导航 */}
       <div className="pb-safe border-t border-line bg-white">
-        <div className="no-scrollbar flex justify-center gap-1.5 overflow-x-auto px-4 pt-3">
+        <div className="no-scrollbar flex justify-center overflow-x-auto px-4 pt-1">
           {recipe.steps.map((s, i) => (
             <button
               key={s.id}
@@ -213,19 +214,21 @@ export function CookMode({ recipe, ratio, servings, onExit }: { recipe: Recipe; 
                 setFinished(false);
                 setIndex(i);
               }}
-              className={cn('h-2 shrink-0 rounded-full transition-all', !finished && i === index ? 'w-8 bg-terracotta' : i < index || finished ? 'w-2 bg-terracotta/40' : 'w-2 bg-line')}
+              className="flex h-11 min-w-[2.25rem] shrink-0 items-center justify-center"
               aria-label={`跳到第 ${i + 1} 步`}
-            />
+            >
+              <span className={cn('block h-3 rounded-full transition-all', !finished && i === index ? 'w-10 bg-terracotta' : i < index || finished ? 'w-3 bg-terracotta/40' : 'w-3 bg-line')} />
+            </button>
           ))}
         </div>
         <div className="flex gap-3 px-4 py-3 sm:px-6">
-          <button onClick={prev} disabled={index === 0 && !finished} className="btn-secondary h-16 flex-1 text-lg sm:flex-none sm:px-10">
-            <ChevronLeft className="h-6 w-6" />
+          <button onClick={prev} disabled={index === 0 && !finished} className="btn-secondary h-20 flex-1 rounded-3xl text-xl sm:flex-none sm:px-12">
+            <ChevronLeft className="h-7 w-7" />
             上一步
           </button>
-          <button onClick={next} disabled={finished} className="btn-primary h-16 flex-[2] text-lg sm:flex-1">
+          <button onClick={next} disabled={finished} className="btn-primary h-20 flex-[2] rounded-3xl text-xl sm:flex-1">
             {index === total - 1 ? '完成 🎉' : '下一步'}
-            {index < total - 1 && <ChevronRight className="h-6 w-6" />}
+            {index < total - 1 && <ChevronRight className="h-7 w-7" />}
           </button>
         </div>
         <p className="hidden pb-2 text-center text-[11px] text-charcoal-muted md:block">← → 方向键切换步骤 · I 键开关食材 · Esc 退出</p>

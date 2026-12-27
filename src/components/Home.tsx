@@ -131,7 +131,7 @@ export function Home({
               <button
                 key={s}
                 onClick={() => (on ? set({ query: tokens.filter((t) => t !== s.toLowerCase()).join(' ') }) : addToken(s))}
-                className={cn('shrink-0 rounded-full border px-2.5 py-1 transition', on ? 'border-sage bg-sage-light font-semibold text-sage-dark' : 'border-line bg-white text-charcoal-soft hover:border-sage/60')}
+                className={cn('min-h-10 shrink-0 rounded-full border px-3.5 text-sm transition', on ? 'border-sage bg-sage-light font-semibold text-sage-dark' : 'border-line bg-white text-charcoal-soft hover:border-sage/60')}
               >
                 {on ? '✓ ' : '+ '}
                 {s}
