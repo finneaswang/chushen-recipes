@@ -7,6 +7,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShoppingDrawer } from './components/ShoppingDrawer';
 import { TimerDock } from './components/StepTimer';
 import { EmptyState } from './components/ui';
+import { InstallHint } from './components/InstallHint';
 import { useStore } from './store';
 
 type Route = { name: 'home' } | { name: 'recipe'; id: string };
@@ -127,6 +128,7 @@ export default function App() {
       />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <TimerDock onOpen={openRecipe} />
+      <InstallHint />
     </div>
   );
 }
