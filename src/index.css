@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-cream font-sans text-charcoal antialiased;
+  }
+  ::selection {
+    @apply bg-terracotta/20;
+  }
+  input,
+  textarea,
+  select {
+    @apply text-charcoal;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-terracotta text-white shadow-sm hover:bg-terracotta-dark;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-white text-charcoal hover:border-charcoal/20 hover:bg-cream;
+  }
+  .btn-ghost {
+    @apply btn text-charcoal-soft hover:bg-charcoal/5 hover:text-charcoal;
+  }
+  .btn-danger {
+    @apply btn bg-[#B8341A] text-white hover:bg-[#9A2A13];
+  }
+  .btn-icon {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-charcoal-soft transition-colors hover:bg-charcoal/5 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .filter-pill {
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all;
+  }
+  .filter-pill-off {
+    @apply border-line bg-white text-charcoal-soft hover:border-charcoal/25 hover:text-charcoal;
+  }
+  .filter-pill-on {
+    @apply border-charcoal bg-charcoal text-white;
+  }
+  .card {
+    @apply rounded-3xl border border-line/70 bg-white shadow-card;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none transition placeholder:text-charcoal-muted/70 focus:border-terracotta/60 focus:ring-2 focus:ring-terracotta/15;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold tracking-wide text-charcoal-soft;
+  }
+  .section-title {
+    @apply flex items-center gap-2 font-serif text-xl font-bold text-charcoal;
+  }
+  .eyebrow {
+    @apply text-[11px] font-bold uppercase tracking-[0.2em] text-terracotta;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+}
