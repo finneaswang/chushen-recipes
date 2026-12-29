@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, ClipboardPaste, FileText, Link2, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { CATEGORIES, DIFFICULTIES, HEATS, INGREDIENT_GROUPS, type Heat, type Ingredient, type Recipe, type Step } from '../types';
+import { ArrowDown, ArrowUp, ClipboardPaste, FileText, LayoutGrid, Link2, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CATEGORIES, DIFFICULTIES, HEATS, INGREDIENT_GROUPS, STAGE_KINDS, STAGE_KIND_LABEL, type Heat, type Ingredient, type Recipe, type Stage, type StageKind, type Step } from '../types';
+import { deriveStages, makeStage, normalizeStages } from '../lib/stages';
 import { parseRecipeText, SAMPLE_TEXT, type ParseReport, type RecipeDraft } from '../lib/parser';
 import { useStore } from '../store';
 import { cn, detectPlatform, EMOJI_CHOICES, uid } from '../lib/utils';
@@ -18,6 +19,7 @@ const emptyDraft = (): RecipeDraft => ({
   ingredients: [
     { id: uid('i'), name: '', amount: '', unit: '', group: '主料' },
   ],
+  stages: [],
   steps: [{ id: uid('s'), text: '' }],
   tips: [],
 });
@@ -31,7 +33,8 @@ const toDraft = (r: Recipe): RecipeDraft => ({
   servings: r.servings,
   videoUrl: r.videoUrl ?? '',
   ingredients: r.ingredients.map((i) => ({ ...i })),
-  steps: r.steps.map((s) => ({ ...s })),
+  stages: r.stages.map((st) => ({ ...st })),
+  steps: r.steps.map((s) => ({ ...s, uses: s.uses?.map((u) => ({ ...u })) })),
   tips: [...r.tips],
 });
 
@@ -57,6 +60,8 @@ export function RecipeEditor({
   const [pasteText, setPasteText] = useState('');
   const [report, setReport] = useState<ParseReport['found'] | null>(null);
   const [error, setError] = useState('');
+  /** 板块自动划分（新建/解析时默认开启；编辑已有菜谱时用已保存的板块） */
+  const [autoStages, setAutoStages] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -65,10 +70,12 @@ export function RecipeEditor({
       setDraft(d);
       setTipsText(d.tips.join('\n'));
       setTab('form');
+      setAutoStages(false);
     } else {
       setDraft(emptyDraft());
       setTipsText('');
       setTab('parse');
+      setAutoStages(true);
     }
     setPasteUrl('');
     setPasteText('');
@@ -87,6 +94,26 @@ export function RecipeEditor({
     patch({ steps: arr });
   };
 
+  // 自动模式下实时预览划分结果
+  const preview = useMemo(() => deriveStages(draft.steps.filter((st) => st.text.trim())), [draft.steps]);
+  const patchStage = (id: string, p: Partial<Stage>) => patch({ stages: draft.stages.map((st) => (st.id === id ? { ...st, ...p } : st)) });
+  const switchToManual = () => {
+    // 把自动划分结果复制成可编辑的板块
+    const derived = deriveStages(draft.steps);
+    setDraft((d) => ({ ...d, stages: derived.stages.length ? derived.stages : [makeStage('prep'), makeStage('cook'), makeStage('finish')], steps: derived.steps }));
+    setAutoStages(false);
+  };
+  const toggleUse = (stepId: string, ingredientId: string) =>
+    patch({
+      steps: draft.steps.map((st) => {
+        if (st.id !== stepId) return st;
+        const cur = st.uses ?? [];
+        const has = cur.some((u) => u.ingredientId === ingredientId);
+        const next = has ? cur.filter((u) => u.ingredientId !== ingredientId) : [...cur, { ingredientId }];
+        return { ...st, uses: next.length ? next : undefined };
+      }),
+    });
+
   const runParse = () => {
     if (!pasteText.trim() && !pasteUrl.trim()) {
       setError('请先粘贴视频简介或菜谱文本');
@@ -100,6 +127,7 @@ export function RecipeEditor({
     setTipsText(d.tips.join('\n'));
     setReport(r.found);
     setError('');
+    setAutoStages(true);
     setTab('form');
     toast(`解析完成：${r.found.ingredients} 样食材、${r.found.steps} 个步骤`);
   };
@@ -111,6 +139,7 @@ export function RecipeEditor({
       setTab('form');
       return;
     }
+    const usableIds = new Set(draft.ingredients.filter((i) => i.name.trim()).map((i) => i.id));
     const clean: RecipeDraft = {
       ...draft,
       title,
@@ -124,6 +153,8 @@ export function RecipeEditor({
         .filter((s) => s.text.trim())
         .map((s) => {
           const out: Step = { id: s.id, text: s.text.trim() };
+          if (s.stageId) out.stageId = s.stageId;
+          if (s.uses) out.uses = s.uses.filter((u) => usableIds.has(u.ingredientId));
           if (s.heat) out.heat = s.heat;
           if (s.duration && s.duration > 0) out.duration = Math.round(s.duration);
           const ts = s.timestamp?.trim();
@@ -135,6 +166,11 @@ export function RecipeEditor({
         .map((t) => t.replace(/^[\s\-•·*\d.、]+/, '').trim())
         .filter(Boolean),
     };
+    const staged = autoStages
+      ? deriveStages(clean.steps)
+      : normalizeStages({ stages: draft.stages.filter((st) => st.title.trim()).map((st) => ({ ...st, title: st.title.trim(), goal: st.goal.trim() })), steps: clean.steps });
+    clean.stages = staged.stages;
+    clean.steps = staged.steps;
     if (clean.videoUrl && !/^https?:\/\//i.test(clean.videoUrl)) {
       setError('视频链接需以 http:// 或 https:// 开头');
       return;
@@ -275,6 +311,7 @@ export function RecipeEditor({
                   ['视频链接', report.url ? '✓' : '无'],
                   ['食材', `${report.ingredients} 样`],
                   ['步骤', `${report.steps} 步`],
+                  ['板块', `${report.stages} 个`],
                   ['计时', `${report.timers} 个`],
                   ['时间戳', `${report.timestamps} 个`],
                   ['贴士', `${report.tips} 条`],
@@ -392,6 +429,88 @@ export function RecipeEditor({
             </div>
           </section>
 
+          {/* 做菜板块 */}
+          <section>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 font-serif text-base font-bold">
+                <LayoutGrid className="h-4 w-4 text-terracotta" />
+                做菜板块（开火前速览）
+              </h3>
+              {autoStages ? (
+                <button className="btn-secondary px-3 text-xs" onClick={switchToManual}>
+                  手动调整板块
+                </button>
+              ) : (
+                <button className="btn-ghost px-3 text-xs" onClick={() => setAutoStages(true)}>
+                  <Wand2 className="h-3.5 w-3.5" />
+                  改回自动划分
+                </button>
+              )}
+            </div>
+            {autoStages ? (
+              <div className="rounded-2xl border border-dashed border-line bg-cream/50 p-3 text-sm">
+                <p className="text-xs text-charcoal-muted">按步骤的火候和文字自动划分为 3–4 个板块，保存时生效：</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {preview.stages.length ? (
+                    preview.stages.map((st, i) => (
+                      <span key={st.id} className="rounded-full bg-white px-3 py-1 font-semibold text-charcoal">
+                        {i + 1}. {st.title}
+                        <span className="ml-1 font-normal text-charcoal-muted">{preview.steps.filter((x) => x.stageId === st.id).length} 步</span>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-charcoal-muted">先填写步骤</span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {draft.stages.map((st, i) => (
+                  <div key={st.id} className="grid grid-cols-[28px_110px_1fr_44px] items-center gap-2 sm:grid-cols-[28px_120px_160px_1fr_44px]">
+                    <span className="font-serif text-lg font-black text-terracotta">{i + 1}</span>
+                    <select value={st.kind} onChange={(e) => patchStage(st.id, { kind: e.target.value as StageKind })} className="field" aria-label={`板块 ${i + 1} 类型`}>
+                      {STAGE_KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {STAGE_KIND_LABEL[k]}
+                        </option>
+                      ))}
+                    </select>
+                    <input value={st.title} onChange={(e) => patchStage(st.id, { title: e.target.value })} placeholder="板块名，如：备料切配" className="field" maxLength={20} aria-label={`板块 ${i + 1} 名称`} />
+                    <input
+                      value={st.goal}
+                      onChange={(e) => patchStage(st.id, { goal: e.target.value })}
+                      placeholder="核心目标，如：料汁提前调好"
+                      className="field col-span-2 col-start-2 row-start-2 sm:col-span-1 sm:col-start-auto sm:row-start-auto"
+                      maxLength={60}
+                      aria-label={`板块 ${i + 1} 核心目标`}
+                    />
+                    <button
+                      className="btn-icon hover:bg-terracotta-light hover:text-terracotta"
+                      disabled={draft.stages.length <= 1}
+                      onClick={() =>
+                        patch({
+                          stages: draft.stages.filter((x) => x.id !== st.id),
+                          steps: draft.steps.map((x) => (x.stageId === st.id ? { ...x, stageId: undefined } : x)),
+                        })
+                      }
+                      aria-label={`删除板块 ${i + 1}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  className="btn-ghost border border-dashed border-line px-3 text-xs"
+                  disabled={draft.stages.length >= 4}
+                  onClick={() => patch({ stages: [...draft.stages, makeStage('cook', '')] })}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  添加板块（最多 4 个）
+                </button>
+              </div>
+            )}
+          </section>
+
           {/* 步骤 */}
           <section>
             <h3 className="mb-2 font-serif text-base font-bold">步骤</h3>
@@ -452,7 +571,47 @@ export function RecipeEditor({
                       <span className="text-charcoal-muted">秒</span>
                       <span className="ml-2 text-charcoal-muted">视频时间戳</span>
                       <input value={s.timestamp ?? ''} onChange={(e) => patchStep(s.id, { timestamp: e.target.value })} placeholder="01:25" className="field w-20 py-1.5 font-mono text-xs" aria-label="视频时间戳" />
+                      {!autoStages && draft.stages.length > 0 && (
+                        <select
+                          value={s.stageId && draft.stages.some((st) => st.id === s.stageId) ? s.stageId : ''}
+                          onChange={(e) => patchStep(s.id, { stageId: e.target.value || undefined })}
+                          className="field w-auto py-1.5 text-xs"
+                          aria-label={`第 ${idx + 1} 步所属板块`}
+                        >
+                          <option value="">板块：跟随上一步</option>
+                          {draft.stages.map((st, i) => (
+                            <option key={st.id} value={st.id}>
+                              板块 {i + 1} · {st.title || '未命名'}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
+                    {draft.ingredients.some((i) => i.name.trim()) && (
+                      <div className="mt-2 pl-8">
+                        <p className="mb-1 text-xs text-charcoal-muted">本步用料{s.uses?.length ? '' : '（不选则按步骤文字自动匹配）'}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {draft.ingredients
+                            .filter((i) => i.name.trim())
+                            .map((i) => {
+                              const on = !!s.uses?.some((u) => u.ingredientId === i.id);
+                              return (
+                                <button
+                                  key={i.id}
+                                  onClick={() => toggleUse(s.id, i.id)}
+                                  aria-pressed={on}
+                                  className={cn(
+                                    'min-h-9 rounded-full border px-3 text-xs transition',
+                                    on ? 'border-terracotta bg-terracotta text-white' : 'border-line bg-white text-charcoal-soft hover:border-terracotta/40',
+                                  )}
+                                >
+                                  {i.name}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

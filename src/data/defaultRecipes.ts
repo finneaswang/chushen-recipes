@@ -1,4 +1,4 @@
-import type { Heat, Ingredient, IngredientGroup, Recipe, Step } from '../types';
+import type { Heat, Ingredient, IngredientGroup, Recipe, Stage, StageKind, Step, StepUse } from '../types';
 
 const bili = (k: string) => `https://search.bilibili.com/all?keyword=${encodeURIComponent(k)}`;
 const douyin = (k: string) => `https://www.douyin.com/search/${encodeURIComponent(k)}`;
@@ -21,7 +21,7 @@ function makeSteps(prefix: string, rows: [string, Heat | undefined, number | und
 
 const base = Date.UTC(2024, 0, 1);
 
-export const DEFAULT_RECIPES: Recipe[] = [
+const BASE_RECIPES: Omit<Recipe, 'stages'>[] = [
   {
     id: 'tomato-egg',
     title: '番茄炒蛋',
@@ -317,3 +317,160 @@ export const DEFAULT_RECIPES: Recipe[] = [
     ],
   },
 ];
+
+/* ---------- 做菜板块与每步用料 ----------
+ * stages：[类型, 标题, 核心目标]
+ * steps：按步骤顺序，[所属板块序号, 本步用料]
+ * 用料写法：「食材名」= 用全部用量；「食材名=用量」= 本步只用这么多（按原份数、同食材单位）
+ */
+type Plan = { stages: [StageKind, string, string][]; steps: [number, string[]][] };
+
+const PLANS: Record<string, Plan> = {
+  'tomato-egg': {
+    stages: [
+      ['prep', '备料打蛋', '番茄去皮切块，蛋液加水打匀'],
+      ['cook', '滑炒鸡蛋', '大火热油，蓬松七成熟就盛出'],
+      ['cook', '番茄出沙', '中火炒出浓稠的番茄汁'],
+      ['finish', '合炒出锅', '鸡蛋回锅裹满汁，撒葱花'],
+    ],
+    steps: [
+      [0, ['番茄', '鸡蛋', '盐=1', '小葱']],
+      [1, ['食用油=1.5']],
+      [2, ['食用油=0.5']],
+      [2, ['白糖', '番茄酱', '盐=2']],
+      [3, []],
+    ],
+  },
+  'braised-pork': {
+    stages: [
+      ['prep', '备料焯水', '切块后冷水焯净血沫'],
+      ['cook', '炒糖色上色', '小火炒出枣红糖色，裹匀肉块'],
+      ['cook', '小火慢炖', '加开水炖足 60 分钟，软糯入味'],
+      ['finish', '大火收汁', '汤汁浓稠红亮，裹满肉块'],
+    ],
+    steps: [
+      [0, ['五花肉', '姜', '大葱', '八角', '桂皮', '香叶']],
+      [0, ['姜=2', '料酒=1']],
+      [1, ['冰糖']],
+      [1, []],
+      [1, ['大葱', '姜=3', '八角', '桂皮', '香叶', '料酒=1', '生抽', '老抽']],
+      [2, ['开水']],
+      [3, ['盐']],
+    ],
+  },
+  'kung-pao-chicken': {
+    stages: [
+      ['prep', '备料切丁', '鸡腿去骨切丁，葱姜蒜辣椒备好'],
+      ['season', '腌肉调汁', '鸡丁腌嫩，宫保汁一次调好'],
+      ['cook', '炸香爆炒', '花生炸酥，辣椒花椒炒香，鸡丁滑散'],
+      ['finish', '淋汁出锅', '倒汁收亮，关火拌入花生'],
+    ],
+    steps: [
+      [0, ['鸡腿肉', '大葱', '干辣椒', '姜', '蒜']],
+      [1, ['料酒', '生抽=1', '淀粉=1', '食用油']],
+      [1, ['生抽=2', '香醋', '白糖', '老抽', '淀粉=1']],
+      [2, ['花生米', '食用油']],
+      [2, ['干辣椒', '花椒']],
+      [2, ['大葱', '姜', '蒜']],
+      [3, ['花生米']],
+    ],
+  },
+  'mapo-tofu': {
+    stages: [
+      ['prep', '备料焯豆腐', '豆腐切块焯水，下锅不易碎'],
+      ['cook', '煸肉炒红油', '牛肉末煸酥，炒出红亮底油'],
+      ['cook', '烧制入味', '用锅铲背推着烧，别铲碎豆腐'],
+      ['finish', '勾芡出锅', '三次勾芡亮油包汁，撒花椒粉'],
+    ],
+    steps: [
+      [0, ['嫩豆腐', '蒜苗', '豆瓣酱', '豆豉']],
+      [0, ['盐']],
+      [1, ['食用油', '牛肉末']],
+      [1, ['豆瓣酱', '豆豉', '姜末', '蒜末', '辣椒面']],
+      [2, ['嫩豆腐', '生抽']],
+      [3, ['水淀粉', '蒜苗']],
+      [3, ['花椒粉']],
+    ],
+  },
+  'garlic-broccoli': {
+    stages: [
+      ['prep', '浸泡切蒜', '西兰花淡盐水泡净，蒜切末'],
+      ['cook', '焯水定色', '加油盐焯 1 分钟，过凉保持翠绿'],
+      ['cook', '蒜香快炒', '小火炒香蒜末，大火快炒调味'],
+      ['finish', '勾芡出锅', '薄芡一裹，亮晶晶出锅'],
+    ],
+    steps: [
+      [0, ['西兰花', '大蒜', '盐=少许']],
+      [1, ['盐=少许', '食用油']],
+      [2, ['大蒜', '食用油']],
+      [2, ['盐', '蚝油', '白糖']],
+      [3, ['水淀粉']],
+    ],
+  },
+  'hot-sour-potato': {
+    stages: [
+      ['prep', '切丝泡水', '土豆丝洗掉淀粉才会脆'],
+      ['cook', '爆香快炒', '花椒辣椒炸香，土豆丝大火快炒'],
+      ['finish', '烹醋出锅', '沿锅边淋醋，青椒一翻就出锅'],
+    ],
+    steps: [
+      [0, ['土豆', '青椒', '干辣椒', '蒜']],
+      [0, []],
+      [1, ['食用油', '花椒', '干辣椒', '蒜']],
+      [1, []],
+      [2, ['白醋', '青椒', '盐', '白糖']],
+    ],
+  },
+  'cola-wings': {
+    stages: [
+      ['prep', '划刀焯水', '鸡翅划刀，冷水焯净后擦干'],
+      ['cook', '煎至金黄', '中火煎出金黄外皮，酱油上色'],
+      ['cook', '可乐焖煮', '整罐可乐小火焖 15 分钟'],
+      ['finish', '收汁出锅', '大火收到浓稠挂勺'],
+    ],
+    steps: [
+      [0, ['鸡中翅', '姜=2', '料酒']],
+      [0, []],
+      [1, []],
+      [1, ['小葱', '姜=2', '生抽', '老抽']],
+      [2, ['可乐']],
+      [3, ['熟白芝麻']],
+    ],
+  },
+  'steamed-bass': {
+    stages: [
+      ['prep', '处理鱼葱姜', '鱼洗净划刀，葱姜切丝泡水'],
+      ['season', '腌制去腥', '抹盐和料酒，塞葱姜腌 10 分钟'],
+      ['cook', '大火清蒸', '水开上锅蒸 8 分钟，再焖 2 分钟'],
+      ['finish', '淋油出锅', '倒掉腥水，铺丝淋豉油浇热油'],
+    ],
+    steps: [
+      [0, ['鲈鱼', '大葱', '姜']],
+      [1, ['盐', '料酒']],
+      [2, []],
+      [2, []],
+      [3, ['红椒', '蒸鱼豉油', '食用油']],
+    ],
+  },
+};
+
+function applyPlan(r: Omit<Recipe, 'stages'>): Recipe {
+  const plan = PLANS[r.id];
+  if (!plan) throw new Error(`预置菜谱 ${r.id} 缺少板块数据`);
+  if (plan.steps.length !== r.steps.length) throw new Error(`预置菜谱 ${r.id} 板块步骤数不一致`);
+  const stages: Stage[] = plan.stages.map(([kind, title, goal], i) => ({ id: `${r.id}-st${i + 1}`, kind, title, goal }));
+  const findIng = (name: string) => r.ingredients.find((i) => i.name === name) ?? r.ingredients.find((i) => i.name.includes(name));
+  const steps: Step[] = r.steps.map((step, i) => {
+    const [stageIdx, useNames] = plan.steps[i];
+    const uses: StepUse[] = useNames.map((u) => {
+      const [name, amount] = u.split('=');
+      const ing = findIng(name);
+      if (!ing) throw new Error(`预置菜谱 ${r.id} 第 ${i + 1} 步找不到食材「${name}」`);
+      return amount ? { ingredientId: ing.id, amount } : { ingredientId: ing.id };
+    });
+    return { ...step, stageId: stages[stageIdx].id, uses };
+  });
+  return { ...r, stages, steps };
+}
+
+export const DEFAULT_RECIPES: Recipe[] = BASE_RECIPES.map(applyPlan);

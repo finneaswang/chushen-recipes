@@ -22,8 +22,11 @@ export function writeStorage<T>(key: string, value: T): void {
   }
 }
 
-export function usePersistentState<T>(key: string, fallback: () => T, validate?: (v: unknown) => v is T) {
-  const [state, setState] = useState<T>(() => readStorage(key, fallback(), validate));
+export function usePersistentState<T>(key: string, fallback: () => T, validate?: (v: unknown) => v is T, migrate?: (v: T) => T) {
+  const [state, setState] = useState<T>(() => {
+    const v = readStorage(key, fallback(), validate);
+    return migrate ? migrate(v) : v;
+  });
   useEffect(() => {
     writeStorage(key, state);
   }, [key, state]);
