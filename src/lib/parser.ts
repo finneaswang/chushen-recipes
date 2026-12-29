@@ -1,11 +1,12 @@
 import type { Category, Difficulty, Heat, Ingredient, IngredientGroup, Recipe, Step } from '../types';
+import { deriveStages } from './stages';
 import { uid } from './utils';
 
 export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'builtIn'>;
 
 export interface ParseReport {
   draft: RecipeDraft;
-  found: { title: boolean; url: boolean; ingredients: number; steps: number; tips: number; timers: number; timestamps: number };
+  found: { title: boolean; url: boolean; ingredients: number; steps: number; stages: number; tips: number; timers: number; timestamps: number };
 }
 
 export const SAMPLE_TEXT = `【10分钟搞定】老上海葱油拌面，比面馆还香！
@@ -670,6 +671,7 @@ export function parseRecipeText(input: string, extraUrl = ''): ParseReport {
   if (dMatch) difficulty = /简单|容易|入门/.test(dMatch[1]) ? '简单' : /中等|一般/.test(dMatch[1]) ? '中等' : '进阶';
 
   const finalTitle = title || '未命名菜谱';
+  const staged = deriveStages(steps);
   const draft: RecipeDraft = {
     title: finalTitle,
     emoji: guessEmoji(finalTitle),
@@ -679,7 +681,8 @@ export function parseRecipeText(input: string, extraUrl = ''): ParseReport {
     servings,
     videoUrl,
     ingredients,
-    steps,
+    stages: staged.stages,
+    steps: staged.steps,
     tips: tips.filter(Boolean),
   };
 
@@ -690,6 +693,7 @@ export function parseRecipeText(input: string, extraUrl = ''): ParseReport {
       url: Boolean(videoUrl),
       ingredients: ingredients.length,
       steps: steps.length,
+      stages: staged.stages.length,
       tips: draft.tips.length,
       timers: steps.filter((s) => s.duration).length,
       timestamps: steps.filter((s) => s.timestamp).length,

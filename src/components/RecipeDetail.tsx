@@ -1,13 +1,16 @@
 import {
-  ArrowLeft, Check, ChefHat, Clock, ExternalLink, Lightbulb, NotebookPen, Pencil, Play, RotateCcw,
-  ShoppingBasket, Star, Trash2, Users,
+  ArrowLeft, Check, ChefHat, Clock, ExternalLink, Lightbulb, Pencil, Play, RotateCcw,
+  ShoppingBasket, Star, Trash2, Users, Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Recipe } from '../types';
 import { useStore } from '../store';
+import { formatEstimate, progressFromDone, stageInfos } from '../lib/stages';
 import { cn, detectPlatform, formatDuration, isSafeUrl, videoUrlAt } from '../lib/utils';
 import { CookMode } from './CookMode';
+import { DishProgressCanvas } from './DishProgressCanvas';
 import { IngredientChecklist, ServingsStepper } from './IngredientChecklist';
+import { NotesSection, StageMap, StepIngredientChips, SubstituteGuide } from './StagePieces';
 import { StepTimer } from './StepTimer';
 import { useToast } from './Toast';
 import { CategoryBadge, ConfirmDialog, Cover, HeatTag } from './ui';
@@ -36,6 +39,38 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
   const platform = detectPlatform(recipe.videoUrl);
   const videoOk = isSafeUrl(recipe.videoUrl);
   const totalTimer = recipe.steps.reduce((a, s) => a + (s.duration ?? 0), 0);
+
+  // 板块与进度
+  const doneIds = store.stepDone[recipe.id] ?? [];
+  const infos = useMemo(() => stageInfos(recipe), [recipe]);
+  const prepRatio = recipe.ingredients.length ? checkedCount / recipe.ingredients.length : 0;
+  const progress = progressFromDone(recipe, doneIds, prepRatio);
+  const allDone = progress.phase === 'done';
+  const nextStep = recipe.steps.find((st) => !doneIds.includes(st.id));
+  const estTotal = infos.reduce((a, i) => a + i.estSeconds, 0);
+  const timerCount = recipe.steps.filter((st) => st.duration).length;
+
+  // 点击板块：高亮并平滑滚动到对应步骤
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const highlightTimer = useRef<number | null>(null);
+  const selectStage = (stageId: string) => {
+    setHighlight(stageId);
+    document.getElementById(`stage-${stageId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (highlightTimer.current) window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => setHighlight(null), 2600);
+  };
+  useEffect(() => () => {
+    if (highlightTimer.current) window.clearTimeout(highlightTimer.current);
+  }, []);
+
+  const toggleStep = (stepId: string, idx: number) => {
+    const wasDone = doneIds.includes(stepId);
+    store.toggleStepDone(recipe.id, stepId);
+    if (!wasDone) {
+      const after = progressFromDone(recipe, [...doneIds, stepId], prepRatio);
+      toast(after.phase === 'done' ? `全部完成，${recipe.title} 出锅啦 🎉` : `第 ${idx + 1} 步完成 · 菜品成型 ${after.percent}%`);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6 sm:pt-6">
@@ -74,7 +109,7 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
             <button className="btn-primary px-5 py-2.5 text-base" onClick={() => setCooking(true)} disabled={recipe.steps.length === 0}>
               <Play className="h-4 w-4" fill="currentColor" />
-              开始做菜
+              {progress.doneCount > 0 && !allDone ? '继续做菜' : '开始做菜'}
             </button>
             {videoOk && (
               <a className="btn-secondary py-2.5" href={recipe.videoUrl} target="_blank" rel="noopener noreferrer">
@@ -104,6 +139,45 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
           </div>
         </div>
       </header>
+
+      {/* 开火前 10 秒速览 */}
+      {infos.length > 0 && (
+        <section className="card mt-6 p-4 sm:p-6" aria-labelledby="preview-title">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="eyebrow">Before You Fire Up</p>
+              <h2 id="preview-title" className="section-title mt-1">
+                <Zap className="h-5 w-5 text-terracotta" />
+                开火前 10 秒速览
+              </h2>
+            </div>
+            <p className="text-sm text-charcoal-muted">
+              {infos.length} 个板块 · {recipe.steps.length} 步 · {formatEstimate(estTotal)}
+              {timerCount > 0 && ` · ${timerCount} 个计时`}
+            </p>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+            <DishProgressCanvas
+              progress={progress}
+              stageCount={infos.length}
+              category={recipe.category}
+              emoji={recipe.emoji}
+              heat={nextStep?.heat}
+            />
+            <div className="min-w-0">
+              <StageMap
+                infos={infos}
+                doneIds={doneIds}
+                currentIndex={progress.stageIndex}
+                allDone={allDone}
+                highlightId={highlight}
+                onSelect={selectStage}
+              />
+              <p className="mt-3 text-xs text-charcoal-muted">点板块跳到对应步骤 · 勾选步骤完成，上面的菜会一步步成型</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* 左：食材 + 贴士 */}
@@ -167,61 +241,136 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
               </ul>
             </section>
           )}
+
+          <SubstituteGuide recipe={recipe} />
         </aside>
 
         {/* 右：步骤 + 笔记 */}
         <div className="space-y-6">
           <section>
+            {/* 宽屏：步骤栏顶部吸附一条成型进度，勾选时能直接看到变化 */}
+            {infos.length > 0 && (
+              <div className="sticky top-20 z-10 mb-4 hidden lg:block">
+                <DishProgressCanvas
+                  progress={progress}
+                  stageCount={infos.length}
+                  category={recipe.category}
+                  emoji={recipe.emoji}
+                  heat={nextStep?.heat}
+                  variant="compact"
+                  className="shadow-card"
+                />
+              </div>
+            )}
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
               <h2 className="section-title">
                 <span className="text-terracotta">02</span> 精简步骤
-                <span className="text-sm font-normal text-charcoal-muted">共 {recipe.steps.length} 步</span>
+                <span className="text-sm font-normal text-charcoal-muted">
+                  已完成 {progress.doneCount}/{recipe.steps.length}
+                </span>
               </h2>
-              {totalTimer > 0 && <span className="text-xs text-charcoal-muted">计时合计约 {formatDuration(totalTimer)}</span>}
+              <div className="flex items-center gap-3">
+                {totalTimer > 0 && <span className="text-xs text-charcoal-muted">计时合计约 {formatDuration(totalTimer)}</span>}
+                {doneIds.length > 0 && (
+                  <button className="btn-ghost px-3 text-xs" onClick={() => store.clearStepDone(recipe.id)}>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    重置进度
+                  </button>
+                )}
+              </div>
             </div>
             {recipe.steps.length === 0 ? (
               <div className="card p-8 text-center text-sm text-charcoal-muted">还没有录入步骤</div>
             ) : (
-              <ol className="space-y-3">
-                {recipe.steps.map((s, idx) => {
-                  const tsUrl = videoUrlAt(recipe.videoUrl, s.timestamp);
+              <div className="space-y-6">
+                {infos.map((info) => {
+                  const active = highlight === info.stage.id;
+                  if (!info.steps.length) return null;
                   return (
-                    <li key={s.id} className="card flex gap-4 p-4 sm:p-5">
-                      <span className="font-serif text-3xl font-black leading-none text-terracotta/85 tabular-nums sm:text-4xl">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        {(s.heat || s.timestamp || s.optional) && (
-                          <div className="mb-2 flex flex-wrap items-center gap-2">
-                            {s.optional && <span className="chip border border-line bg-white text-charcoal-muted">可选</span>}
-                            {s.heat && <HeatTag heat={s.heat} />}
-                            {s.timestamp &&
-                              (tsUrl ? (
-                                <a
-                                  href={tsUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex min-h-9 items-center rounded-full bg-charcoal px-3 font-mono text-sm font-semibold text-white hover:bg-terracotta"
-                                  title="在原视频中查看这一步"
-                                >
-                                  ▶ {s.timestamp}
-                                </a>
-                              ) : (
-                                <span className="rounded-full bg-charcoal px-2 py-0.5 font-mono text-xs font-semibold text-white">▶ {s.timestamp}</span>
-                              ))}
-                          </div>
+                    <div key={info.stage.id} id={`stage-${info.stage.id}`} className="scroll-mt-24 lg:scroll-mt-48">
+                      <div
+                        className={cn(
+                          'mb-3 flex items-center gap-3 rounded-2xl px-3 py-2 transition-colors duration-500',
+                          active ? 'bg-terracotta text-white' : 'bg-transparent',
                         )}
-                        <p className="text-[15px] leading-relaxed text-charcoal sm:text-base">{s.text}</p>
-                        {s.duration && (
-                          <div className="mt-3">
-                            <StepTimer timerKey={`${recipe.id}::${s.id}`} duration={s.duration} label={`${recipe.title} · 第 ${idx + 1} 步`} />
-                          </div>
-                        )}
+                      >
+                        <span className={cn('font-serif text-sm font-black tracking-widest', active ? 'text-white' : 'text-terracotta')}>
+                          板块 {String(info.index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="font-serif text-lg font-bold">{info.stage.title}</span>
+                          <span className={cn('ml-2 text-sm', active ? 'text-white/80' : 'text-charcoal-muted')}>{info.stage.goal}</span>
+                        </span>
+                        <span className={cn('hidden shrink-0 text-xs sm:inline', active ? 'text-white/80' : 'text-charcoal-muted')}>
+                          {formatEstimate(info.estSeconds)}
+                        </span>
                       </div>
-                    </li>
+                      <ol className="space-y-3">
+                        {info.steps.map((s) => {
+                          const idx = recipe.steps.indexOf(s);
+                          const tsUrl = videoUrlAt(recipe.videoUrl, s.timestamp);
+                          const isDone = doneIds.includes(s.id);
+                          return (
+                            <li
+                              key={s.id}
+                              className={cn(
+                                'card flex gap-3 p-4 transition-all duration-500 sm:gap-4 sm:p-5',
+                                active && 'ring-2 ring-terracotta/60',
+                                isDone && 'bg-sage-light/40',
+                              )}
+                            >
+                              <span className={cn('font-serif text-3xl font-black leading-none tabular-nums sm:text-4xl', isDone ? 'text-sage' : 'text-terracotta/85')}>
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                {(s.heat || s.timestamp || s.optional) && (
+                                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                                    {s.optional && <span className="chip border border-line bg-white text-charcoal-muted">可选</span>}
+                                    {s.heat && <HeatTag heat={s.heat} />}
+                                    {s.timestamp &&
+                                      (tsUrl ? (
+                                        <a
+                                          href={tsUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex min-h-9 items-center rounded-full bg-charcoal px-3 font-mono text-sm font-semibold text-white hover:bg-terracotta"
+                                          title="在原视频中查看这一步"
+                                        >
+                                          ▶ {s.timestamp}
+                                        </a>
+                                      ) : (
+                                        <span className="rounded-full bg-charcoal px-2 py-0.5 font-mono text-xs font-semibold text-white">▶ {s.timestamp}</span>
+                                      ))}
+                                  </div>
+                                )}
+                                <p className={cn('text-[15px] leading-relaxed sm:text-base', isDone ? 'text-charcoal-muted' : 'text-charcoal')}>{s.text}</p>
+                                <StepIngredientChips recipe={recipe} step={s} ratio={ratio} />
+                                {s.duration && (
+                                  <div className="mt-3">
+                                    <StepTimer timerKey={`${recipe.id}::${s.id}`} duration={s.duration} label={`${recipe.title} · 第 ${idx + 1} 步`} />
+                                  </div>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => toggleStep(s.id, idx)}
+                                aria-pressed={isDone}
+                                aria-label={isDone ? `取消完成第 ${idx + 1} 步` : `完成第 ${idx + 1} 步`}
+                                title={isDone ? '已完成（点击取消）' : '完成这一步'}
+                                className={cn(
+                                  'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                                  isDone ? 'border-sage bg-sage text-white' : 'border-line bg-white text-charcoal-muted hover:border-sage hover:text-sage-dark',
+                                )}
+                              >
+                                <Check className="h-6 w-6" strokeWidth={3} />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
                   );
                 })}
-              </ol>
+              </div>
             )}
           </section>
 
@@ -247,41 +396,12 @@ export function RecipeDetail({ recipe, onBack, onEdit }: { recipe: Recipe; onBac
         <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 backdrop-blur lg:hidden">
           <button className="btn-primary mb-3 h-16 w-full rounded-2xl text-lg" onClick={() => setCooking(true)}>
             <Play className="h-5 w-5" fill="currentColor" />
-            开始做菜 · 一步一屏大字模式
+            {progress.doneCount > 0 && !allDone ? `继续做菜 · 从第 ${recipe.steps.indexOf(nextStep!) + 1} 步开始` : '开始做菜 · 一步一屏大字模式'}
           </button>
         </div>
       )}
 
       {cooking && <CookMode recipe={recipe} ratio={ratio} servings={servings} onExit={() => setCooking(false)} />}
     </div>
-  );
-}
-
-function NotesSection({ recipeId }: { recipeId: string }) {
-  const { notes, setNote } = useStore();
-  const value = notes[recipeId] ?? '';
-  const [savedAt, setSavedAt] = useState<number | null>(null);
-
-  return (
-    <section className="card p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="section-title">
-          <NotebookPen className="h-5 w-5 text-terracotta" />
-          我的做菜笔记
-        </h2>
-        <span className={cn('text-xs transition-opacity', savedAt ? 'text-sage-dark opacity-100' : 'opacity-0')}>✓ 已自动保存</span>
-      </div>
-      <textarea
-        value={value}
-        onChange={(e) => {
-          setNote(recipeId, e.target.value);
-          setSavedAt(Date.now());
-        }}
-        rows={5}
-        placeholder="记录你的心得：比如「糖少放一半刚好」「下次试试加土豆」……内容会实时保存在本机。"
-        className="field mt-3 resize-y bg-[repeating-linear-gradient(transparent,transparent_27px,#F1EBE1_28px)] leading-7"
-      />
-      <p className="mt-1.5 text-right text-xs text-charcoal-muted">{value.length} 字</p>
-    </section>
   );
 }
